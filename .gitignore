@@ -1,0 +1,15 @@
+# Compiled Java
+out/
+*.class
+
+# Personal runtime data (seed.json stays tracked)
+data/tracker.json
+
+# Python
+__pycache__/
+*.pyc
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/

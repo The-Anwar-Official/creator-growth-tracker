@@ -6,6 +6,8 @@ import com.anwar.tracker.model.Models.MetricEntry;
 import com.anwar.tracker.repository.JsonStore;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -34,6 +36,10 @@ public final class TrackerService {
     public synchronized MetricEntry addMetric(String platform, String metric, double value, String date) {
         require(platform, "platform");
         require(metric, "metric");
+        checkLength(platform, "platform", 80);
+        checkLength(metric, "metric", 80);
+        checkFinite(value, "value");
+        checkDate(date);
         MetricEntry e = new MetricEntry(newId(), platform.trim(), metric.trim(), value,
                 date == null || date.isBlank() ? LocalDate.now().toString() : date);
         store.metrics().add(e);
@@ -57,6 +63,10 @@ public final class TrackerService {
 
     public synchronized DailyTask addTask(String title, String platform, String dueTime, String date) {
         require(title, "title");
+        checkLength(title, "title", 120);
+        checkLength(platform, "platform", 80);
+        checkTime(dueTime);
+        checkDate(date);
         DailyTask t = new DailyTask(newId(), title.trim(),
                 platform == null ? "" : platform.trim(),
                 dueTime == null || dueTime.isBlank() ? "18:00" : dueTime,
@@ -134,6 +144,10 @@ public final class TrackerService {
 
     public synchronized Goal addGoal(String title, String platform, double target, double current) {
         require(title, "title");
+        checkLength(title, "title", 120);
+        checkLength(platform, "platform", 80);
+        checkFinite(target, "target");
+        checkFinite(current, "current");
         Goal g = new Goal(newId(), title.trim(), platform == null ? "" : platform.trim(), target, current);
         store.goals().add(g);
         store.save();
@@ -141,6 +155,7 @@ public final class TrackerService {
     }
 
     public synchronized Goal updateGoalCurrent(String id, double current) {
+        checkFinite(current, "current");
         for (int i = 0; i < store.goals().size(); i++) {
             Goal g = store.goals().get(i);
             if (g.id().equals(id)) {
@@ -191,6 +206,36 @@ public final class TrackerService {
         out.put("streaks", new LinkedHashMap<>(streaks()));
         out.put("goals", goals().stream().map(Goal::toJson).toList());
         return out;
+    }
+
+    private static void checkLength(String value, String field, int max) {
+        if (value != null && value.trim().length() > max) {
+            throw new IllegalArgumentException(field + " is too long (max " + max + " characters)");
+        }
+    }
+
+    private static void checkFinite(double value, String field) {
+        if (!Double.isFinite(value)) {
+            throw new IllegalArgumentException(field + " must be a finite number");
+        }
+    }
+
+    private static void checkDate(String date) {
+        if (date == null || date.isBlank()) return;
+        try {
+            LocalDate.parse(date.trim());
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException("date must look like 2026-12-23");
+        }
+    }
+
+    private static void checkTime(String time) {
+        if (time == null || time.isBlank()) return;
+        try {
+            LocalTime.parse(time.trim());
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException("dueTime must look like 18:07");
+        }
     }
 
     private static void require(String value, String field) {

@@ -78,7 +78,9 @@ public final class ApiServer {
         } catch (IllegalArgumentException e) {
             json(ex, 400, error(e.getMessage()));
         } catch (Exception e) {
-            json(ex, 500, error("Server error: " + e.getMessage()));
+            // Log detail server-side; never leak internals to the client.
+            System.err.println("API error: " + e);
+            json(ex, 500, error("Something went wrong on the server. Try again."));
         }
     }
 
@@ -139,10 +141,17 @@ public final class ApiServer {
     }
 
     private void handleStatic(HttpExchange ex) throws IOException {
+        if (!ex.getRequestMethod().equals("GET") && !ex.getRequestMethod().equals("HEAD")) {
+            send(ex, 405, "text/plain", "Method not allowed".getBytes(StandardCharsets.UTF_8));
+            return;
+        }
         String path = ex.getRequestURI().getPath();
         if (path.equals("/")) path = "/index.html";
-        Path file = webDir.resolve(path.substring(1)).normalize();
-        if (!file.startsWith(webDir.normalize()) || !Files.isRegularFile(file)) {
+        // Resolve against an absolute, normalized web root and refuse anything
+        // that escapes it (path traversal, encoded or not: getPath() decodes).
+        Path root = webDir.toAbsolutePath().normalize();
+        Path file = root.resolve(path.substring(1)).normalize();
+        if (!file.startsWith(root) || !Files.isRegularFile(file)) {
             send(ex, 404, "text/plain", "Not found".getBytes(StandardCharsets.UTF_8));
             return;
         }
@@ -154,8 +163,14 @@ public final class ApiServer {
 
     // ---------- helpers ----------
 
+    private static final int MAX_BODY_BYTES = 64 * 1024;
+
     private Map<String, Object> readBody(HttpExchange ex) throws IOException {
-        String text = new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+        byte[] bytes = ex.getRequestBody().readNBytes(MAX_BODY_BYTES + 1);
+        if (bytes.length > MAX_BODY_BYTES) {
+            throw new IllegalArgumentException("Request body too large");
+        }
+        String text = new String(bytes, StandardCharsets.UTF_8);
         return text.isBlank() ? Map.of() : Json.parseObject(text);
     }
 
@@ -165,7 +180,15 @@ public final class ApiServer {
     }
 
     private void send(HttpExchange ex, int status, String type, byte[] bytes) throws IOException {
-        ex.getResponseHeaders().set("Content-Type", type + "; charset=utf-8");
+        var headers = ex.getResponseHeaders();
+        headers.set("Content-Type", type + "; charset=utf-8");
+        headers.set("X-Content-Type-Options", "nosniff");
+        headers.set("X-Frame-Options", "DENY");
+        headers.set("Referrer-Policy", "no-referrer");
+        headers.set("Content-Security-Policy",
+                "default-src 'self'; script-src 'self' 'unsafe-inline'; "
+                + "style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+                + "object-src 'none'; base-uri 'self'; frame-ancestors 'none'");
         ex.sendResponseHeaders(status, bytes.length);
         try (OutputStream os = ex.getResponseBody()) {
             os.write(bytes);
@@ -187,8 +210,21 @@ public final class ApiServer {
 
     private static double num(Map<String, Object> m, String key) {
         Object v = m.get(key);
-        if (v instanceof Number n) return n.doubleValue();
-        if (v instanceof String s && !s.isBlank()) return Double.parseDouble(s);
-        return 0;
+        double d;
+        if (v instanceof Number n) {
+            d = n.doubleValue();
+        } else if (v instanceof String s && !s.isBlank()) {
+            try {
+                d = Double.parseDouble(s.trim());
+            } catch (NumberFormatException e) {
+                throw new IllegalArgumentException(key + " must be a number");
+            }
+        } else {
+            return 0;
+        }
+        if (!Double.isFinite(d)) {
+            throw new IllegalArgumentException(key + " must be a finite number");
+        }
+        return d;
     }
 }

@@ -2,18 +2,18 @@
 
 ![Java](https://img.shields.io/badge/Java-17%2B-orange) ![Python](https://img.shields.io/badge/Python-3.10%2B-blue) ![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen) ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 
-A personal growth dashboard for a creator who publishes **every day**: YouTube Shorts (TwistWala), LinkedIn posts, GitHub projects, and an HTML5 game (ZORUSH). It tracks platform numbers over time, daily reminders with streaks, and long-term goals — in one dark, mobile-friendly page.
+A personal growth dashboard for a creator who publishes **every day**: YouTube Shorts (TwistWala), LinkedIn posts, GitHub projects, and an HTML5 game (ZORUSH). It tracks platform numbers over time, daily reminders with streaks, and long-term goals — in one mobile-friendly page.
 
 Built with **pure Java 17+ (zero external dependencies)** for the backend and **Python (stdlib only)** for analytics. Data is entered manually and stored in a JSON file — no fake numbers, no paid services.
 
 ## Features
 
-- 📊 **Metric tracking** — record any number per platform (subscribers, views, posts, impressions…) with dates; dashboard shows the latest value and a canvas line chart of history.
-- ⏰ **Daily reminders** — today's tasks with due times; mark done in one tap.
-- 🔥 **Streaks** — consecutive-day streak per platform (an unfinished today doesn't break yesterday's streak).
-- 🎯 **Goals** — target vs current with progress bars (e.g. 1,000 YouTube subscribers).
-- 🐍 **Python weekly report** — growth over the last 7 days, best day, streaks, and goal progress, printed from the same JSON data.
-- 🌱 **Real seed data** — ships with a clearly-labelled real snapshot (as of 2026-12-22): TwistWala's first 5 Shorts and their view counts, LinkedIn certificates/skills, ZORUSH itch.io stats.
+- **Metric tracking** — record any number per platform (subscribers, views, posts, impressions…) with dates; dashboard shows the latest value and a canvas line chart of history.
+- **Daily reminders** — today's tasks with due times; mark done in one tap.
+- **Streaks** — consecutive-day streak per platform (an unfinished today doesn't break yesterday's streak).
+- **Goals** — target vs current with progress bars (e.g. 1,000 YouTube subscribers).
+- **Python weekly report** — growth over the last 7 days, best day, streaks, and goal progress, printed from the same JSON data.
+- **Real seed data** — ships with a clearly-labelled real snapshot (as of 2026-12-22): TwistWala's first 5 Shorts and their view counts, LinkedIn certificates/skills, ZORUSH itch.io stats.
 
 ## Screenshots
 
@@ -107,9 +107,24 @@ creator-growth-tracker/
 ├── src/test/java/com/anwar/tracker/TestRunner.java
 ├── analytics/weekly_report.py     # Python weekly growth report
 ├── tests/test_weekly_report.py
-├── web/index.html                 # dashboard (dark, mobile responsive)
+├── web/index.html                 # dashboard (graphite/amber, mobile responsive)
 └── data/seed.json                 # real snapshot as of 2026-12-22
 ```
+
+## Design and security notes
+
+The dashboard follows a restrained "console" material: a graphite ground in three
+lightness steps, hairline-divided panels instead of floating cards, amber for the
+person (streaks, reminders, goals) and cool blue for measured numbers, tabular
+figures, and no gradients or decorative emoji. It is one HTML file with no CDN,
+so it works offline on a local network.
+
+Security basics are handled in the server: static file serving refuses paths that
+escape the web root, request bodies are size-capped, inputs are validated (length,
+finite numbers, ISO dates/times), error responses never leak server internals,
+responses carry `nosniff`, frame-deny and a content-security-policy, and the
+frontend escapes every user-entered string before rendering. There is no login
+yet, so run it on your own machine or a trusted network, not the open internet.
 
 ## Roadmap
 
